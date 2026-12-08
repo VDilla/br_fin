@@ -12,7 +12,8 @@ for entry in (ROOT, ROOT / "backend"):
 from briefly_ui.embedded import database_problem, embedded_client
 from briefly_ui.api import ApiClient, ApiError
 from briefly_ui.voice import dictation
-from briefly_ui.bridge import token_storage
+from briefly_ui.bridge import token_storage, voice_language_storage
+from briefly_ui.pdf import plan_pdf
 
 st.set_page_config(page_title="Briefly", page_icon="🧭", layout="wide", initial_sidebar_state="collapsed")
 st.markdown("""
@@ -32,6 +33,9 @@ st.session_state.setdefault("active_assignment", None)
 st.session_state.setdefault("analysis", {})
 st.session_state.setdefault("voice_lang", "en-GB")
 persisted = token_storage("load", key="briefly_token_load")
+persisted_voice = voice_language_storage("load", key="briefly_voice_load")
+if persisted_voice and persisted_voice.get("event") == "loaded" and persisted_voice.get("value") in {"en-GB", "en-US", "si-LK", "ta-LK"}:
+    st.session_state.voice_lang = persisted_voice["value"]
 if not st.session_state.token and persisted and persisted.get("event") == "loaded" and persisted.get("token"):
     st.session_state.token = persisted["token"]
     st.rerun()
@@ -215,6 +219,8 @@ if page == "Assignments":
                 if current_plan:
                     for stage in current_plan.get("bars",[]):
                         st.write(f"**{stage['name']}** · {stage['start']} – {stage['end']} · {stage['hours']} hours")
+                    st.download_button("Download plan PDF", plan_pdf(assignment["name"], current_plan.get("bars", [])),
+                        file_name="briefly-plan.pdf", mime="application/pdf", key=f"download_plan_{selected}")
             with ask:
                 st.write("Answers are drawn only from documents uploaded to this assignment.")
                 dictation(f"mic_question_{selected}", f"question_{selected}", lang=st.session_state.voice_lang, api=api)
@@ -252,6 +258,7 @@ elif page == "Settings":
     current_voice = next((label for label, code in voice_options.items() if code == st.session_state.voice_lang), "English (UK)")
     selected_voice = st.selectbox("Voice language", list(voice_options), index=list(voice_options).index(current_voice))
     st.session_state.voice_lang = voice_options[selected_voice]
+    voice_language_storage("save", st.session_state.voice_lang, key="briefly_voice_save")
     current=profile.get("settings",{})
     ask_pw=st.toggle("Ask for my password every time",value=bool(current.get("ask_pw",False)),
         help="Sign-in always needs email and password. When on, the browser should not remember your sign-in.")
