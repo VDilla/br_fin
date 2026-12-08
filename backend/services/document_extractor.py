@@ -21,9 +21,9 @@ def extract_document(filename: str, content: bytes) -> list[dict]:
     if suffix == ".docx":
         from docx import Document
         doc = Document(BytesIO(content))
-        return [{"file": filename, "page": 1, "text": "\\n".join(p.text for p in doc.paragraphs)}]
+        return [{"file": filename, "page": 1, "text": "\n".join(p.text for p in doc.paragraphs)}]
     if suffix == ".pptx":
         from pptx import Presentation
         deck = Presentation(BytesIO(content))
-        return [{"file": filename, "page": i + 1, "text": "\\n".join(x.text for x in slide.shapes if hasattr(x, "text"))} for i, slide in enumerate(deck.slides)]
+        return [{"file": filename, "page": i + 1, "text": "\n".join(x.text for x in slide.shapes if hasattr(x, "text"))} for i, slide in enumerate(deck.slides)]
     raise ValueError("Unsupported file type.")
