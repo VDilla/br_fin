@@ -12,6 +12,7 @@ for entry in (ROOT, ROOT / "backend"):
 from briefly_ui.embedded import database_problem, embedded_client
 from briefly_ui.api import ApiClient, ApiError
 from briefly_ui.voice import dictation
+from briefly_ui.bridge import token_storage
 
 st.set_page_config(page_title="Briefly", page_icon="🧭", layout="wide", initial_sidebar_state="collapsed")
 st.markdown("""
@@ -30,6 +31,10 @@ st.session_state.setdefault("token", None)
 st.session_state.setdefault("active_assignment", None)
 st.session_state.setdefault("analysis", {})
 st.session_state.setdefault("voice_lang", "en-GB")
+persisted = token_storage("load", key="briefly_token_load")
+if not st.session_state.token and persisted and persisted.get("event") == "loaded" and persisted.get("token"):
+    st.session_state.token = persisted["token"]
+    st.rerun()
 
 problem = database_problem()
 if problem:
@@ -48,6 +53,7 @@ except Exception as exc:
     st.stop()
 
 def logout():
+    token_storage("clear", key="briefly_token_clear")
     st.session_state.token = None
     st.session_state.active_assignment = None
     st.rerun()
@@ -65,6 +71,10 @@ def login_view():
         if submitted:
             try:
                 result = api.request("POST", "/api/v1/auth/login", json={"email": email, "password": password})
+                if result.get("user", {}).get("settings", {}).get("ask_pw", False):
+                    token_storage("clear", key="briefly_token_login_clear")
+                else:
+                    token_storage("save", result["token"], key="briefly_token_login_save")
                 st.session_state.token = result["token"]
                 st.rerun()
             except ApiError as error:
@@ -249,6 +259,10 @@ elif page == "Settings":
     if st.button("Save settings"):
         try:
             api.request("PUT","/api/v1/auth/settings",json={"ask_pw":ask_pw,"lock":lock})
+            if ask_pw:
+                token_storage("clear", key="briefly_token_settings_clear")
+            else:
+                token_storage("save", st.session_state.token or "", key="briefly_token_settings_save")
             st.success("Settings saved.")
         except ApiError as error:
             st.error(error.message)
