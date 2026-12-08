@@ -11,6 +11,7 @@ for entry in (ROOT, ROOT / "backend"):
 
 from briefly_ui.embedded import database_problem, embedded_client
 from briefly_ui.api import ApiClient, ApiError
+from briefly_ui.voice import dictation
 
 st.set_page_config(page_title="Briefly", page_icon="🧭", layout="wide", initial_sidebar_state="collapsed")
 st.markdown("""
@@ -28,6 +29,7 @@ h1,h2,h3 { color:#1c283f; letter-spacing:-.02em; }
 st.session_state.setdefault("token", None)
 st.session_state.setdefault("active_assignment", None)
 st.session_state.setdefault("analysis", {})
+st.session_state.setdefault("voice_lang", "en-GB")
 
 problem = database_problem()
 if problem:
@@ -105,8 +107,9 @@ with st.sidebar:
 if page == "Assignments":
     st.title("My assignments")
     st.write("Start with your assignment brief. You stay in control of the work.")
+    dictation("mic_new_assignment", "assignment_name", lang=st.session_state.voice_lang, api=api)
     with st.form("new_assignment_form"):
-        name = st.text_input("Assignment name", placeholder="e.g. Cloud Computing Report")
+        name = st.text_input("Assignment name", key="assignment_name", placeholder="e.g. Cloud Computing Report")
         create = st.form_submit_button("Create assignment")
     if create and name.strip():
         try:
@@ -147,6 +150,7 @@ if page == "Assignments":
                         st.rerun()
                     except ApiError as error:
                         st.error(error.message)
+                dictation(f"mic_brief_{selected}", f"paste_brief_{selected}", lang=st.session_state.voice_lang, api=api)
                 pasted = st.text_area("Or paste your assignment text here", key=f"paste_brief_{selected}")
                 if st.button("Save pasted brief", key=f"save_brief_{selected}") and pasted.strip():
                     try:
@@ -176,6 +180,7 @@ if page == "Assignments":
                         st.rerun()
                     except ApiError as error:
                         st.error(error.message)
+                dictation(f"mic_rubric_{selected}", f"paste_rubric_{selected}", lang=st.session_state.voice_lang, api=api)
                 rubric_text = st.text_area("Or paste your marking guide here", key=f"paste_rubric_{selected}")
                 if st.button("Save marking guide text", key=f"save_rubric_{selected}") and rubric_text.strip():
                     api.request("POST",f"/api/v1/assignments/{selected}/documents/text",json={"text":rubric_text,"role":"rubric"})
@@ -202,6 +207,7 @@ if page == "Assignments":
                         st.write(f"**{stage['name']}** · {stage['start']} – {stage['end']} · {stage['hours']} hours")
             with ask:
                 st.write("Answers are drawn only from documents uploaded to this assignment.")
+                dictation(f"mic_question_{selected}", f"question_{selected}", lang=st.session_state.voice_lang, api=api)
                 question=st.text_area("Ask a question",max_chars=1000,key=f"question_{selected}")
                 if st.button("Ask Briefly",key=f"ask_{selected}"):
                     try:
@@ -213,6 +219,7 @@ if page == "Assignments":
                         st.error(error.message)
             with review:
                 st.write("Review is a self-check, not a grade. Briefly will not rewrite your draft.")
+                dictation(f"mic_draft_{selected}", f"draft_{selected}", lang=st.session_state.voice_lang, api=api)
                 draft=st.text_area("Paste your final text here",key=f"draft_{selected}")
                 if st.button("Check my work",key=f"review_{selected}"):
                     try:
@@ -231,6 +238,10 @@ elif page == "Progress":
         st.error(error.message)
 elif page == "Settings":
     st.title("Settings · Security")
+    voice_options = {"English (UK)": "en-GB", "English (US)": "en-US", "Sinhala": "si-LK", "Tamil": "ta-LK"}
+    current_voice = next((label for label, code in voice_options.items() if code == st.session_state.voice_lang), "English (UK)")
+    selected_voice = st.selectbox("Voice language", list(voice_options), index=list(voice_options).index(current_voice))
+    st.session_state.voice_lang = voice_options[selected_voice]
     current=profile.get("settings",{})
     ask_pw=st.toggle("Ask for my password every time",value=bool(current.get("ask_pw",False)),
         help="Sign-in always needs email and password. When on, the browser should not remember your sign-in.")
