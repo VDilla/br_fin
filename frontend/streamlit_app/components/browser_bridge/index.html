@@ -19,6 +19,12 @@ button{border:1px solid #d6daf0;background:#fff;border-radius:20px;padding:7px 1
   if(d.type==='streamlit:render'){
    args=d.args||args;
    document.getElementById('mic').textContent=args.label||'🎤 Dictate';
+   if(args.mode==='storage'){
+    const key='briefly-token';
+    if(args.action==='load')send({event:'loaded',token:localStorage.getItem(key)||''});
+    else if(args.action==='save'){localStorage.setItem(key,args.token||'');send({event:'saved'});}
+    else if(args.action==='clear'){localStorage.removeItem(key);send({event:'cleared'});}
+   }
    resize();
   }
  });
