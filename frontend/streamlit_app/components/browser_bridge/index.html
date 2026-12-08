@@ -19,6 +19,7 @@ button{border:1px solid #d6daf0;background:#fff;border-radius:20px;padding:7px 1
   if(d.type==='streamlit:render'){
    args=d.args||args;
    document.getElementById('mic').textContent=args.label||'🎤 Dictate';
+   document.getElementById('mic').style.display = args.mode==='storage' ? 'none' : 'inline-block';
    if(args.mode==='storage'){
     const storageKey=args.storage_key||'briefly-token';
     if(args.action==='load'){
