@@ -1,0 +1,6 @@
+.stApp { background: #f4f5fc; color: #1c283f; }
+.block-container { max-width: 1240px; padding-top: 2rem; }
+.stButton > button, .stFormSubmitButton > button { border-radius: 999px; border: 0; background: #6b72e0; color: white; font-weight: 650; }
+.stButton > button:hover, .stFormSubmitButton > button:hover { background: #535bc8; color: white; }
+[data-testid="stSidebar"] { background: #202b47; }
+[data-testid="stSidebar"] * { color: #f5f6ff; }
