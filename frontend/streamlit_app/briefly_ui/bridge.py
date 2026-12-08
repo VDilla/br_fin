@@ -1,4 +1,4 @@
-"""Streamlit component wrapper for browser speech recognition."""
+"""Streamlit component wrapper for browser speech recognition and token storage."""
 from pathlib import Path
 import streamlit.components.v1 as components
 
@@ -7,3 +7,7 @@ _bridge = components.declare_component("briefly_browser_bridge", path=str(_COMPO
 
 def dictate(target: str, lang: str = "en-GB", label: str = "🎤 Dictate", key: str | None = None):
     return _bridge(mode="dictate", target=target, lang=lang, label=label, key=key, default=None)
+
+def token_storage(action: str, token: str = "", key: str = "briefly_token"):
+    """Load, save or clear the signed-in token in this browser's localStorage."""
+    return _bridge(mode="storage", action=action, token=token, key=key, default=None)
