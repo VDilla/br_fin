@@ -1,6 +1,7 @@
-"""Extractive, source-grounded Q&A. The service does not generate assignment text."""
+"""Extractive, source-grounded Q&A. Generated assignment text is prohibited."""
 import re
 from ai.guardrails import guard_request
+
 NOT_FOUND = "This is not in your uploaded documents. Please ask your lecturer."
 
 def terms(text):
@@ -22,7 +23,7 @@ def answer_question(question: str, pages: list[dict]):
     selected = [page for _, page in ranked[:4]]
     sentences = []
     for page in selected:
-        for sentence in re.split(r"(?<=[.!?])\\s+", page.get("text", "")):
+        for sentence in re.split(r"(?<=[.!?])\s+", page.get("text", "")):
             if len(terms(sentence) & query) >= max(1, min(2, len(query))):
                 sentences.append(sentence.strip())
     return {"answer": " ".join(sentences[:3]) or NOT_FOUND,
