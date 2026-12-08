@@ -149,6 +149,11 @@ def storage(user: User = Depends(current_user)):
 
 @app.delete("/api/v1/auth/me")
 def delete_account(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    assignment_ids = [row.assignment_id for row in db.query(Assignment).filter_by(user_id=user.user_id).all()]
+    if assignment_ids:
+        db.query(Document).filter(Document.assignment_id.in_(assignment_ids)).delete(synchronize_session=False)
+        db.query(Assignment).filter(Assignment.assignment_id.in_(assignment_ids)).delete(synchronize_session=False)
+    db.query(AuthSession).filter_by(user_id=user.user_id).delete(synchronize_session=False)
     db.delete(user)
     db.commit()
     return {"deleted": True}
