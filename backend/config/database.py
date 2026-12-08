@@ -43,7 +43,7 @@ def ensure_schema():
     engine = get_engine()
     if engine is None:
         return False
-    from models import user, assignment, document
+    from models import user, assignment, document, records
     Base.metadata.create_all(bind=engine)
     _SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     return True
