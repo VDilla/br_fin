@@ -188,7 +188,7 @@ async def upload_document(assignment_id: str, role: str = Form("brief"), file: U
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     pages = [{"file": p["file"], "page": p["page"], "text": clean_text(p["text"])} for p in pages]
-    extracted = "\\n\\n".join(page["text"] for page in pages)
+    extracted = "\n\n".join(page["text"] for page in pages)
     category = role if role in {"brief", "rubric", "notes", "draft"} else "brief"
     doc = Document(document_id=uuid.uuid4().hex, user_id=user.user_id, assignment_id=assignment_id,
         file_name=file.filename or "upload", document_type=suffix[1:], document_category=category,
