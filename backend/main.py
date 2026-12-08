@@ -10,7 +10,7 @@ from models.user import User, AuthSession
 from models.assignment import Assignment
 from models.document import Document
 from api.deps import current_user
-from security import hash_password, verify_password, new_token, token_hash
+from security import (hash_password, verify_password, new_token, token_hash, DUMMY_PASSWORD_HASH, login_locked, record_login_failure, clear_login_failures)
 from services.file_validation import validate_upload
 from services.document_extractor import extract_document
 from services.text_cleaner import clean_text
@@ -107,9 +107,14 @@ def register(body: RegisterBody, db: Session = Depends(get_db)):
 @app.post("/api/v1/auth/login")
 def login(body: LoginBody, db: Session = Depends(get_db)):
     email = body.email.strip().lower()
+    if login_locked(email):
+        raise HTTPException(status_code=429, detail="Too many incorrect attempts. Try again in 15 minutes.")
     user = db.query(User).filter_by(email=email).first()
-    if not user or not verify_password(body.password, user.password_hash):
+    password_ok = verify_password(body.password, user.password_hash if user else DUMMY_PASSWORD_HASH)
+    if not user or not password_ok:
+        record_login_failure(email)
         raise HTTPException(status_code=401, detail="Email or password is incorrect.")
+    clear_login_failures(email)
     token = new_token()
     session = AuthSession(session_id=uuid.uuid4().hex, user_id=user.user_id,
         token_hash=token_hash(token), expires_at=datetime.now(timezone.utc) + timedelta(days=7))
