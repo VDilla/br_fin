@@ -1,0 +1,50 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font:13px system-ui;color:#52607c;margin:0;background:transparent}
+button{border:1px solid #d6daf0;background:#fff;border-radius:20px;padding:7px 12px;cursor:pointer}
+#status{margin-left:8px}
+</style></head>
+<body>
+<button id="mic" type="button">🎤 Dictate</button><span id="status" aria-live="polite"></span>
+<script>
+(() => {
+ const status=document.getElementById('status');
+ let args={mode:'dictate',lang:'en-GB',target:'default'};
+ function send(value){parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',value},'*');}
+ function resize(){parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:42},'*');}
+ parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1},'*');
+ window.addEventListener('message',event=>{
+  const d=event.data||{};
+  if(d.type==='streamlit:render'){
+   args=d.args||args;
+   document.getElementById('mic').textContent=args.label||'🎤 Dictate';
+   resize();
+  }
+ });
+ document.getElementById('mic').addEventListener('click',()=>{
+  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Speech){status.textContent='Speech recognition is not supported in this browser.';send({event:'unsupported',id:Date.now()});return;}
+  const recognition=new Speech();
+  recognition.lang=args.lang||'en-GB';
+  recognition.continuous=false;
+  recognition.interimResults=true;
+  status.textContent='Listening…';
+  recognition.onresult=e=>{
+   let finalText='';
+   for(let i=e.resultIndex;i<e.results.length;i++){
+    if(e.results[i].isFinal)finalText+=e.results[i][0].transcript;
+   }
+   if(finalText.trim())send({event:'final',text:finalText.trim(),target:args.target,id:Date.now()});
+  };
+  recognition.onerror=e=>{
+   const messages={'not-allowed':'Microphone permission denied','service-not-allowed':'Speech service denied','no-speech':'No speech detected','network':'Speech service unavailable'};
+   status.textContent=messages[e.error]||'Dictation unavailable';
+  };
+  recognition.onend=()=>{if(status.textContent==='Listening…')status.textContent='Finished.';};
+  try{recognition.start();}catch(e){status.textContent='Could not start microphone.';}
+ });
+ resize();
+})();
+</script>
+</body></html>
