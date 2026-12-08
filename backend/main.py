@@ -2,7 +2,7 @@
 from __future__ import annotations
 import uuid, hashlib
 from datetime import datetime, timedelta, timezone
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form, Header
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from config.database import get_db, ensure_schema
@@ -20,6 +20,8 @@ from services.review_service import review_text
 from services.planner import build_plan
 from services.serializers import assignment_payload
 from services.ai_service import status as ai_status
+from ai.services.transcribe import transcribe
+from ai.services.model_client import ModelConfigurationError, ModelUnavailableError, ModelRateLimitError, ModelResponseError
 
 app = FastAPI(title="Briefly API", version="1.0.0")
 
@@ -116,8 +118,11 @@ def login(body: LoginBody, db: Session = Depends(get_db)):
     return {"token": token, "user": _user_json(user)}
 
 @app.post("/api/v1/auth/logout")
-def logout(authorization: str | None = None, db: Session = Depends(get_db)):
-    # The browser forgets its token on sign-out. No token is returned to the UI.
+def logout(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+    if authorization and authorization.startswith("Bearer "):
+        digest = token_hash(authorization[7:])
+        db.query(AuthSession).filter(AuthSession.token_hash == digest).delete()
+        db.commit()
     return {"ok": True}
 
 @app.get("/api/v1/auth/me")
@@ -254,3 +259,24 @@ def ask(assignment_id: str, body: AskBody, db: Session = Depends(get_db), user: 
 def review(assignment_id: str, body: TextBody, db: Session = Depends(get_db), user: User = Depends(current_user)):
     _owned(db, assignment_id, user)
     return review_text(body.text)
+
+
+@app.post("/api/v1/voice/transcribe")
+async def voice_transcribe(file: UploadFile = File(...), lang: str = Form("en-GB"),
+                           user: User = Depends(current_user)):
+    audio = await file.read()
+    if len(audio) > 2 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Audio must be 2 MB or smaller.")
+    mime = file.content_type or ""
+    if not mime.startswith("audio/"):
+        raise HTTPException(status_code=415, detail="Upload an audio recording.")
+    try:
+        return {"text": transcribe(audio, mime, lang)}
+    except ModelConfigurationError:
+        raise HTTPException(status_code=503, detail="Voice transcription is not available. Add GEMINI_API_KEY to the app's Secrets.")
+    except ModelRateLimitError:
+        raise HTTPException(status_code=429, detail="Voice transcription is busy. Please try again later.")
+    except ModelResponseError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except ModelUnavailableError:
+        raise HTTPException(status_code=503, detail="Voice transcription is temporarily unavailable.")
